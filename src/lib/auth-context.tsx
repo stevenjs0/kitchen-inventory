@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useRef, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
@@ -22,21 +22,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: null,
     loading: true,
   });
-  const resolvedRef = useRef(false);
   const router = useRouter();
 
   useEffect(() => {
     const supabase = createClient();
 
-    const resolve = (user: User | null) => {
-      if (resolvedRef.current) return;
-      resolvedRef.current = true;
-      setState({ user, loading: false });
-    };
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        resolve(session?.user ?? null);
+        setState({ user: session?.user ?? null, loading: false });
       },
     );
 

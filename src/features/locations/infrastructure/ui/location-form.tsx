@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createLocation, deleteLocation } from "@/lib/actions/locations.actions";
+import { createLocation, updateLocation, deleteLocation } from "@/lib/actions/locations.actions";
+import { Location } from "@/features/locations/domain/entities";
 import { Room } from "@/features/rooms/domain/entities";
 import { buildLocationPath } from "@/features/locations/domain/location-path";
 import { RoomSelect } from "@/features/rooms/infrastructure/ui/room-select";
@@ -27,20 +28,19 @@ import {
 
 interface LocationFormProps {
   rooms: Room[];
-  locationId?: string;
-  locationName?: string;
+  location?: Location;
 }
 
-export function LocationForm({ rooms, locationId, locationName }: LocationFormProps) {
+export function LocationForm({ rooms, location }: LocationFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [formData, setFormData] = useState({
-    section: "",
-    side: "",
-    position: "",
-    level: "",
-    room_id: rooms[0]?.id ?? "",
+    section: location?.section ?? "",
+    side: location?.side ?? "",
+    position: location?.position ?? "",
+    level: location?.level ?? "",
+    room_id: location?.room_id ?? rooms[0]?.id ?? "",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -48,31 +48,38 @@ export function LocationForm({ rooms, locationId, locationName }: LocationFormPr
     setLoading(true);
 
     try {
-    const result = await createLocation({
-      ...formData,
-      side: formData.side || undefined,
-      position: formData.position || undefined,
-      name: buildLocationPath(formData),
-    });
+      const payload = {
+        ...formData,
+        side: formData.side || undefined,
+        position: formData.position || undefined,
+        name: buildLocationPath(formData),
+      };
+      const result = location
+        ? await updateLocation(location.id, payload)
+        : await createLocation(payload);
 
       if (result.success) {
-        toast.success("Ubicación creada correctamente");
+        toast.success(
+          location
+            ? "Ubicación actualizada correctamente"
+            : "Ubicación creada correctamente",
+        );
         router.push("/locations");
       } else {
-        toast.error(result.error || "Error al crear la ubicación");
+        toast.error(result.error || "Error al guardar la ubicación");
       }
     } catch {
-      toast.error("Error inesperado al crear la ubicación");
+      toast.error("Error inesperado al guardar la ubicación");
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!locationId) return;
+    if (!location) return;
     setDeleting(true);
     try {
-      const result = await deleteLocation(locationId);
+      const result = await deleteLocation(location.id);
       if (result.success) {
         toast.success("Ubicación eliminada correctamente");
         router.push("/locations");
@@ -93,26 +100,27 @@ export function LocationForm({ rooms, locationId, locationName }: LocationFormPr
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Link href="/locations">
-                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full" aria-label="Volver a ubicaciones">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
               </Link>
               <CardTitle className="text-xl font-bold">
-                {locationId ? "Editar Ubicación" : "Nueva Ubicación"}
+                {location ? "Editar Ubicación" : "Nueva Ubicación"}
               </CardTitle>
             </div>
-            {locationId && (
+            {location && (
               <AlertDialog>
-                <AlertDialogTrigger aria-label={`Eliminar ${locationName}`}>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:text-destructive">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                <AlertDialogTrigger
+                  aria-label={`Eliminar ${location.name}`}
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-full text-muted-foreground hover:text-destructive hover:bg-accent transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" />
                 </AlertDialogTrigger>
                 <AlertDialogContent size="sm">
                   <AlertDialogHeader>
                     <AlertDialogTitle>¿Eliminar ubicación?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Esta acción eliminará la ubicación {locationName}. Esta operación no se puede deshacer.
+                      Esta acción eliminará la ubicación {location.name}. Esta operación no se puede deshacer.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

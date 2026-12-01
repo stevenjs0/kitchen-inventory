@@ -6,6 +6,8 @@ import {
   aggregateStockByLocation,
   aggregateStockByRoom,
   aggregateStockStatus,
+  computeDashboardKpis,
+  getRestockPriorityItems,
 } from '@/features/dashboard/domain/stats';
 
 function makeItem(
@@ -197,5 +199,46 @@ describe('aggregateStockStatus', () => {
       { status: 'low', count: 1, label: 'Bajo' },
       { status: 'out', count: 1, label: 'Agotado' },
     ]);
+  });
+});
+
+describe('computeDashboardKpis', () => {
+  it('computes empty KPIs when there are no items', () => {
+    expect(computeDashboardKpis([], new Date('2026-06-10T12:00:00Z'))).toEqual({
+      total: 0,
+      outOfStock: 0,
+      lowStock: 0,
+      expiringSoonOrExpired: 0,
+    });
+  });
+
+  it('computes outOfStock, lowStock and expiringSoonOrExpired counts', () => {
+    const ref = new Date('2026-06-10T12:00:00Z');
+    const items = [
+      makeItem({ id: 'a', stock_quantity: 0, min_stock: 2, expires_at: '2026-06-09' }),
+      makeItem({ id: 'b', stock_quantity: 1, min_stock: 3, expires_at: '2026-06-12' }),
+      makeItem({ id: 'c', stock_quantity: 5, min_stock: 2, expires_at: '2026-07-01' }),
+    ];
+
+    expect(computeDashboardKpis(items, ref)).toEqual({
+      total: 3,
+      outOfStock: 1,
+      lowStock: 1,
+      expiringSoonOrExpired: 2,
+    });
+  });
+});
+
+describe('getRestockPriorityItems', () => {
+  it('prioritizes out-of-stock items and larger deficits up to limit', () => {
+    const items = [
+      makeItem({ id: 'ok', stock_quantity: 5, min_stock: 2 }),
+      makeItem({ id: 'low1', stock_quantity: 1, min_stock: 2 }),
+      makeItem({ id: 'out1', stock_quantity: 0, min_stock: 3 }),
+      makeItem({ id: 'low2', stock_quantity: 1, min_stock: 5 }),
+    ];
+
+    const res = getRestockPriorityItems(items, 2);
+    expect(res.map((i) => i.id)).toEqual(['out1', 'low2']);
   });
 });

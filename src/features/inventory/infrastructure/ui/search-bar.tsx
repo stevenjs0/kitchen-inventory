@@ -1,12 +1,18 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
-import { searchInventoryItems } from '@/lib/actions/inventory.actions';
+import {
+  searchInventoryItems,
+  findInventoryItemByBarcode,
+} from '@/lib/actions/inventory.actions';
 import { InventoryItem } from '@/features/inventory/domain/entities';
 import { formatStockStatus } from '@/shared/utils/formatters';
 import { Search, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
+import { BarcodeScannerButton } from './barcode-scanner-button';
 
 interface SearchBarProps {
   onResultSelect?: (item: InventoryItem) => void;
@@ -30,6 +36,7 @@ export function SearchBar({
   const isControlled = externalQuery !== undefined;
   const [internalQuery, setInternalQuery] = useState('');
   const query = isControlled ? externalQuery : internalQuery;
+  const router = useRouter();
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -101,26 +108,55 @@ export function SearchBar({
     onResultSelect?.(item);
   };
 
+  const handleBarcodeDetected = async (code: string) => {
+    setLoading(true);
+    try {
+      const found = await findInventoryItemByBarcode(code);
+      if (found) {
+        toast.success(`Encontrado: ${found.name}`);
+        handleSelect(found);
+      } else {
+        toast.info(`Código ${code} no registrado`, {
+          action: {
+            label: 'Crear ítem',
+            onClick: () =>
+              router.push(`/inventory/new?barcode=${encodeURIComponent(code)}`),
+          },
+        });
+      }
+    } catch {
+      toast.error('Error al buscar código de barras');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="relative group md:col-span-1 col-span-2">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-        <Input
-          ref={inputRef}
-          type="search"
-          inputMode="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          placeholder="Buscar suministros..."
-          aria-label="Buscar suministros"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => query.length >= 2 && setIsOpen(true)}
-          className="pl-10 pr-10 h-11 bg-muted/50 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl transition-all w-full"
+      <div className="relative flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+          <Input
+            ref={inputRef}
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder="Buscar suministros..."
+            aria-label="Buscar suministros"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => query.length >= 2 && setIsOpen(true)}
+            className="pl-10 pr-10 h-11 bg-muted/50 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl transition-all w-full"
+          />
+          {loading && (
+            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground animate-spin" />
+          )}
+        </div>
+        <BarcodeScannerButton
+          onCodeDetected={handleBarcodeDetected}
+          className="h-11 w-11 rounded-xl shrink-0"
         />
-        {loading && (
-          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground animate-spin" />
-        )}
       </div>
 
       {isOpen && (query.length >= 2 || loading) && (

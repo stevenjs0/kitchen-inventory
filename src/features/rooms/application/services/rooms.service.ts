@@ -2,6 +2,7 @@ import { RoomRepository } from '@/features/rooms/domain/ports';
 import {
     Room,
     CreateRoomDTO,
+    UpdateRoomDTO,
 } from '@/features/rooms/domain/entities';
 
 export class RoomsService {
@@ -36,6 +37,42 @@ export class RoomsService {
         success: false,
         error:
           error instanceof Error ? error.message : 'Error al crear ambiente',
+      };
+    }
+  }
+
+  async updateRoom(
+    id: string,
+    data: UpdateRoomDTO,
+  ): Promise<{ success: boolean; data?: Room; error?: string }> {
+    if (data.name !== undefined && data.name.trim().length === 0) {
+      return { success: false, error: 'El nombre es requerido' };
+    }
+
+    try {
+      const existing = await this.repository.findById(id);
+      if (!existing) {
+        return { success: false, error: 'Ambiente no encontrado' };
+      }
+
+      if (data.name && data.name.trim() !== existing.name) {
+        const duplicate = await this.repository.findByName(data.name.trim());
+        if (duplicate && duplicate.id !== id) {
+          return { success: false, error: 'Ya existe un ambiente con ese nombre' };
+        }
+      }
+
+      const room = await this.repository.update(
+        id,
+        { ...data, name: data.name?.trim() },
+        { updatedBy: this.currentUserName, userId: this.currentUserId },
+      );
+      return { success: true, data: room };
+    } catch (error) {
+      return {
+        success: false,
+        error:
+          error instanceof Error ? error.message : 'Error al actualizar ambiente',
       };
     }
   }

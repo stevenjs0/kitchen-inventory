@@ -94,7 +94,8 @@ export class SupabaseCategoryRepository implements CategoryRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.db.from("categories").delete().eq("id", id);
+    const { error } = await this.db.from("categories").delete().eq("id", id);
+    if (error) throw error;
   }
 
   async findByName(name: string, roomId?: string): Promise<Category | null> {
@@ -115,12 +116,13 @@ export class SupabaseCategoryRepository implements CategoryRepository {
   }
 
   async findByRoomId(roomId: string): Promise<Category[]> {
-    const { data } = await this.db
+    const { data, error } = await this.db
       .from("categories")
       .select("*")
       .eq("room_id", roomId)
       .order("name", { ascending: true });
 
+    if (error) throw error;
     return data ? data.map((item) => this.toEntity(item)) : [];
   }
 }

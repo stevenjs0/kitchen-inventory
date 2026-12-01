@@ -1,5 +1,13 @@
 import { InventoryItem, type StockStatus } from '@/features/inventory/domain/entities';
+import { getExpirationStatus } from '@/features/inventory/domain/expiration';
 import { Room } from '@/features/rooms/domain/entities';
+
+export interface DashboardKpis {
+  total: number;
+  outOfStock: number;
+  lowStock: number;
+  expiringSoonOrExpired: number;
+}
 
 // Se agrupa por conteo de ítems: sumar stock_quantity cruzaría unidades
 // incompatibles (litros + unidades) dentro del mismo grupo.
@@ -123,4 +131,52 @@ export function aggregateStockStatus(items: InventoryItem[]): StockStatusEntry[]
     { status: 'out', count: out, label: 'Agotado' },
   ];
   return result.filter((entry) => entry.count > 0);
+}
+
+export function computeDashboardKpis(
+  items: InventoryItem[],
+  referenceDate: Date = new Date(),
+): DashboardKpis {
+  let outOfStock = 0;
+  let lowStock = 0;
+  let expiringSoonOrExpired = 0;
+
+  for (const item of items) {
+    if (item.stock_quantity <= 0) {
+      outOfStock += 1;
+    } else if (item.stock_quantity < item.min_stock) {
+      lowStock += 1;
+    }
+
+    const exp = getExpirationStatus(item.expires_at, referenceDate);
+    if (exp.status === 'expired' || exp.status === 'expiring_soon') {
+      expiringSoonOrExpired += 1;
+    }
+  }
+
+  return {
+    total: items.length,
+    outOfStock,
+    lowStock,
+    expiringSoonOrExpired,
+  };
+}
+
+export function getRestockPriorityItems(
+  items: InventoryItem[],
+  limit = 5,
+): InventoryItem[] {
+  return items
+    .filter(
+      (item) =>
+        item.stock_quantity <= 0 || item.stock_quantity < item.min_stock,
+    )
+    .sort((a, b) => {
+      if (a.stock_quantity === 0 && b.stock_quantity > 0) return -1;
+      if (b.stock_quantity === 0 && a.stock_quantity > 0) return 1;
+      const deficitA = a.min_stock - a.stock_quantity;
+      const deficitB = b.min_stock - b.stock_quantity;
+      return deficitB - deficitA;
+    })
+    .slice(0, limit);
 }

@@ -14,13 +14,16 @@ const CSV_HEADERS = [
   'stock_minimo',
   'unidad',
   'notas',
+  'fecha_vencimiento',
 ] as const;
 
 function escapeCsvField(value: string): string {
-  if (value.includes(',') || value.includes('"') || value.includes('\n') || value.includes('\r')) {
-    return `"${value.replace(/"/g, '""')}"`;
+  // Prefix cells that start with formula triggers to prevent CSV injection
+  const sanitized = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  if (sanitized.includes(',') || sanitized.includes('"') || sanitized.includes('\n') || sanitized.includes('\r')) {
+    return `"${sanitized.replace(/"/g, '""')}"`;
   }
-  return value;
+  return sanitized;
 }
 
 export class CsvExportRepository implements ExportRepository {
@@ -51,6 +54,7 @@ export class CsvExportRepository implements ExportRepository {
         String(item.min_stock),
         escapeCsvField(item.unit || ''),
         escapeCsvField(item.notes || ''),
+        escapeCsvField(item.expires_at || ''),
       ].join(',');
     });
 

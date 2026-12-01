@@ -30,9 +30,14 @@ CLAUDE.md
 QWEN.md
 
 # local assistant configs
+.agents/
 .claude/
 .qwen/
 .opencode/
+.gemini/
+.cursor/
+skills-lock.json
+review-findings.json
 
 # debug
 npm-debug.log*

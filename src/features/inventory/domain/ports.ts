@@ -3,6 +3,7 @@ import {
   CreateInventoryItemDTO,
   UpdateInventoryItemDTO,
   InventoryFilters,
+  StockMovement,
 } from "./entities";
 
 export interface MutationContext {
@@ -26,6 +27,8 @@ export interface InventoryRepository {
   search(query: string): Promise<InventoryItem[]>;
   findByCategory(categoryId: string): Promise<InventoryItem[]>;
   findByLocation(locationId: string): Promise<InventoryItem[]>;
+  findByBarcode(barcode: string): Promise<InventoryItem | null>;
+  getMovements(itemId: string, limit?: number): Promise<StockMovement[]>;
 }
 
 export interface ExportRepository {

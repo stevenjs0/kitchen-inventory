@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createRoom } from '@/lib/actions/rooms.actions';
+import { createRoom, updateRoom } from '@/lib/actions/rooms.actions';
+import { Room } from '@/features/rooms/domain/entities';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,14 +15,18 @@ import { Loader2, Save } from 'lucide-react';
 
 const ICON_MAP = ROOM_ICON_MAP;
 
-export function RoomForm() {
+interface RoomFormProps {
+  room?: Room;
+}
+
+export function RoomForm({ room }: RoomFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    icon: 'Home',
-    color: '#6B7280',
+    name: room?.name ?? '',
+    description: room?.description ?? '',
+    icon: room?.icon ?? 'Home',
+    color: room?.color ?? '#6B7280',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,15 +40,19 @@ export function RoomForm() {
         icon: formData.icon,
         color: formData.color,
       };
-      const result = await createRoom(payload);
+      const result = room
+        ? await updateRoom(room.id, payload)
+        : await createRoom(payload);
       if (result.success) {
-        toast.success('Ambiente creado correctamente');
+        toast.success(
+          room ? 'Ambiente actualizado correctamente' : 'Ambiente creado correctamente',
+        );
         router.push('/rooms');
       } else {
-        toast.error(result.error || 'Error al crear el ambiente');
+        toast.error(result.error || 'Error al guardar el ambiente');
       }
     } catch {
-      toast.error('Error inesperado al crear el ambiente');
+      toast.error('Error inesperado al guardar el ambiente');
     } finally {
       setLoading(false);
     }

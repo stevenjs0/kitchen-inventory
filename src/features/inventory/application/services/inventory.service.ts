@@ -3,6 +3,7 @@ import {
   InventoryItem,
   CreateInventoryItemDTO,
   UpdateInventoryItemDTO,
+  StockMovement,
 } from "@/features/inventory/domain/entities";
 import {
   InsufficientStockError,
@@ -82,6 +83,18 @@ export class InventoryService {
     id: string,
     data: UpdateInventoryItemDTO
   ): Promise<{ success: boolean; data?: InventoryItem; error?: string }> {
+    if (data.name !== undefined && data.name.trim().length === 0) {
+      return { success: false, error: "El nombre no puede estar vacío" };
+    }
+
+    if (data.stock_quantity !== undefined && data.stock_quantity < 0) {
+      return { success: false, error: "El stock no puede ser negativo" };
+    }
+
+    if (data.min_stock !== undefined && data.min_stock < 0) {
+      return { success: false, error: "El stock mínimo no puede ser negativo" };
+    }
+
     try {
       const existing = await this.repository.findById(id);
 
@@ -164,6 +177,15 @@ export class InventoryService {
 
   async getItemById(id: string): Promise<InventoryItem | null> {
     return await this.repository.findById(id);
+  }
+
+  async getItemByBarcode(barcode: string): Promise<InventoryItem | null> {
+    if (!barcode || barcode.trim().length === 0) return null;
+    return await this.repository.findByBarcode(barcode.trim());
+  }
+
+  async getItemMovements(itemId: string, limit = 20): Promise<StockMovement[]> {
+    return await this.repository.getMovements(itemId, limit);
   }
 }
 

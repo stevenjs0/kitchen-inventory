@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ChartPie, Package, MapPin, Tags, Home } from 'lucide-react';
+import { ChartPie, Package, MapPin, Tags, Home, ShoppingCart } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { UserMenu } from './user-menu';
 
 const navItems = [
   { href: '/dashboard', label: 'Resumen', icon: ChartPie, exact: true },
   { href: '/inventory', label: 'Inventario', icon: Package, exact: true },
+  { href: '/shopping-list', label: 'Compras', icon: ShoppingCart, exact: false },
   { href: '/rooms', label: 'Ambientes', icon: Home, exact: false },
   { href: '/locations', label: 'Ubicaciones', icon: MapPin, exact: false },
   { href: '/categories', label: 'Categorías', icon: Tags, exact: false },

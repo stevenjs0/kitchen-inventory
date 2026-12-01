@@ -42,6 +42,8 @@ export function useBatchedStockUpdate({
     onCommittedRef.current = onStockCommitted;
   }, [onStockCommitted]);
 
+  const applyDeltaRef = useRef<(delta: number) => void>(() => {});
+
   useEffect(() => {
     if (bufferRef.current.delta !== 0) return;
     confirmedStockRef.current = initialStock;
@@ -78,6 +80,12 @@ export function useBatchedStockUpdate({
       setStock(confirmedStockRef.current + bufferRef.current.delta);
       toast.success(
         delta > 0 ? "Stock incrementado" : "Stock decrementado",
+        {
+          action: {
+            label: "Deshacer",
+            onClick: () => applyDeltaRef.current(-delta),
+          },
+        },
       );
     } catch (error) {
       setStock(confirmedStockRef.current + bufferRef.current.delta);
@@ -108,6 +116,10 @@ export function useBatchedStockUpdate({
     },
     [scheduleFlush],
   );
+
+  useEffect(() => {
+    applyDeltaRef.current = applyDelta;
+  }, [applyDelta]);
 
   useEffect(() => {
     const buffer = bufferRef.current;

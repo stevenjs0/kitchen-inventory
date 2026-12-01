@@ -4,6 +4,8 @@ import {
   CreateInventoryItemDTO,
   UpdateInventoryItemDTO,
   InventoryFilters,
+  StockMovement,
+  StockMovementReason,
 } from '@/features/inventory/domain/entities';
 import {
   InventoryRepository,
@@ -42,6 +44,8 @@ interface InventoryItemDB {
   min_stock: number;
   unit: string;
   notes?: string | null;
+  barcode?: string | null;
+  expires_at?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -65,6 +69,7 @@ export class SupabaseInventoryRepository implements InventoryRepository {
     const searchFields = [
       item.name,
       item.notes,
+      item.barcode,
       item.category?.name,
       item.location?.full_path,
       item.location?.name,
@@ -99,6 +104,8 @@ export class SupabaseInventoryRepository implements InventoryRepository {
       min_stock: data.min_stock,
       unit: data.unit,
       notes: data.notes ?? undefined,
+      barcode: data.barcode ?? undefined,
+      expires_at: data.expires_at ?? undefined,
       is_active: data.is_active,
       created_at: new Date(data.created_at),
       updated_at: new Date(data.updated_at),
@@ -242,10 +249,12 @@ export class SupabaseInventoryRepository implements InventoryRepository {
         updated_by_uid: ctx?.userId ?? null,
       })
       .eq('id', id)
+      .eq('is_active', true)
       .select('*, categories(*), locations(*)')
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+    if (!result) throw new ItemNotFoundError();
     return this.toEntity(result as InventoryItemDB);
   }
 
@@ -259,11 +268,38 @@ export class SupabaseInventoryRepository implements InventoryRepository {
   }
 
   async updateStock(id: string, delta: number, ctx?: MutationContext): Promise<InventoryItem> {
-    // Incremento atómico equivalente a `stock_quantity = stock_quantity + delta`:
-    // el UPDATE es condicional sobre el valor leído; si otra petición cambió el
-    // stock en el medio, Postgres no actualiza ninguna fila (EvalPlanQual) y se
-    // reintenta, así nunca se pisan deltas concurrentes. (supabase-js 2.x no
-    // expone el tag `sql`, y no hay función RPC en la BD que podamos usar.)
+    // Usar RPC transaccional (UPDATE + INSERT en stock_movements) cuando exista;
+    // si aún no se aplicó la migración en Supabase, hacer fallback al loop CAS.
+    const { error: rpcError } = await this.db.rpc('adjust_inventory_stock', {
+      p_item_id: id,
+      p_delta: delta,
+      p_reason: 'manual',
+      p_user_name: ctx?.updatedBy ?? null,
+      p_user_uid: ctx?.userId ?? null,
+    });
+
+    if (!rpcError) {
+      const updated = await this.findById(id);
+      if (!updated) throw new ItemNotFoundError();
+      return updated;
+    }
+
+    if (rpcError.message?.includes('ITEM_NOT_FOUND')) {
+      throw new ItemNotFoundError();
+    }
+
+    if (rpcError.message?.includes('INSUFFICIENT_STOCK')) {
+      const current = await this.findById(id);
+      if (!current) throw new ItemNotFoundError();
+      throw new InsufficientStockError(current);
+    }
+
+    const rpcMissing =
+      rpcError.code === 'PGRST202' || rpcError.code === '42883';
+    if (!rpcMissing) {
+      throw rpcError;
+    }
+
     const MAX_ATTEMPTS = 5;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -296,20 +332,20 @@ export class SupabaseInventoryRepository implements InventoryRepository {
 
       if (error) throw error;
       if (result) return this.toEntity(result as InventoryItemDB);
-      // 0 filas actualizadas: el stock cambió por una escritura concurrente.
     }
 
     throw new Error('No se pudo actualizar el stock, intentá de nuevo');
   }
 
   async findMissing(): Promise<InventoryItem[]> {
-    const { data } = await this.db
+    const { data, error } = await this.db
       .from('inventory_items')
       .select('*, categories(*), locations(*)')
       .eq('stock_quantity', 0)
       .eq('is_active', true)
       .order('locations.section', { ascending: true });
 
+    if (error) throw error;
     return data
       ? (data as InventoryItemDB[]).map((item) => this.toEntity(item))
       : [];
@@ -327,26 +363,71 @@ export class SupabaseInventoryRepository implements InventoryRepository {
   }
 
   async findByCategory(categoryId: string): Promise<InventoryItem[]> {
-    const { data } = await this.db
+    const { data, error } = await this.db
       .from('inventory_items')
       .select('*, categories(*), locations(*)')
       .eq('category_id', categoryId)
       .eq('is_active', true);
 
+    if (error) throw error;
     return data
       ? (data as InventoryItemDB[]).map((item) => this.toEntity(item))
       : [];
   }
 
   async findByLocation(locationId: string): Promise<InventoryItem[]> {
-    const { data } = await this.db
+    const { data, error } = await this.db
       .from('inventory_items')
       .select('*, categories(*), locations(*)')
       .eq('location_id', locationId)
       .eq('is_active', true);
 
+    if (error) throw error;
     return data
       ? (data as InventoryItemDB[]).map((item) => this.toEntity(item))
       : [];
+  }
+
+  async findByBarcode(barcode: string): Promise<InventoryItem | null> {
+    const trimmed = barcode.trim();
+    if (!trimmed) return null;
+
+    const { data, error } = await this.db
+      .from('inventory_items')
+      .select('*, categories(*), locations(*)')
+      .eq('barcode', trimmed)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return null;
+    return this.toEntity(data as InventoryItemDB);
+  }
+
+  async getMovements(itemId: string, limit = 20): Promise<StockMovement[]> {
+    const { data, error } = await this.db
+      .from('stock_movements')
+      .select('id, item_id, delta, previous_stock, new_stock, reason, created_at, created_by')
+      .eq('item_id', itemId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      if (error.code === 'PGRST205' || error.code === '42P01') {
+        return [];
+      }
+      throw error;
+    }
+
+    return (data ?? []).map((row) => ({
+      id: row.id as string,
+      item_id: row.item_id as string,
+      delta: row.delta as number,
+      previous_stock: row.previous_stock as number,
+      new_stock: row.new_stock as number,
+      reason: (row.reason as StockMovementReason) ?? 'manual',
+      created_at: new Date(row.created_at as string),
+      created_by: (row.created_by as string | null) ?? undefined,
+    }));
   }
 }

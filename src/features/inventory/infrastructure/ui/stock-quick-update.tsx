@@ -1,14 +1,14 @@
-"use client";
+'use client'
 
-import { Minus, Plus, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { InventoryItem } from "@/features/inventory/domain/entities";
-import { useBatchedStockUpdate } from "./use-batched-stock-update";
+import { Minus, Plus, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { InventoryItem } from '@/features/inventory/domain/entities'
+import { useBatchedStockUpdate } from './use-batched-stock-update'
 
 interface StockQuickUpdateProps {
-  itemId: string;
-  currentStock: number;
-  onStockCommitted?: (item: InventoryItem) => void;
+  itemId: string
+  currentStock: number
+  onStockCommitted?: (item: InventoryItem) => void
 }
 
 export function StockQuickUpdate({
@@ -20,7 +20,7 @@ export function StockQuickUpdate({
     itemId,
     initialStock: currentStock,
     onStockCommitted,
-  });
+  })
 
   return (
     <div className="flex items-center bg-muted/30 rounded-full p-1 border shadow-inner">
@@ -31,6 +31,7 @@ export function StockQuickUpdate({
         onClick={() => applyDelta(-1)}
         disabled={pending || stock <= 0}
         className="h-8 w-8 rounded-full hover:bg-background transition-all"
+        aria-label="Disminuir stock"
       >
         <Minus className="h-3 w-3" />
       </Button>
@@ -50,9 +51,10 @@ export function StockQuickUpdate({
         onClick={() => applyDelta(1)}
         disabled={pending}
         className="h-8 w-8 rounded-full hover:bg-background transition-all"
+        aria-label="Aumentar stock"
       >
         <Plus className="h-3 w-3" />
       </Button>
     </div>
-  );
+  )
 }

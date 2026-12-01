@@ -8,11 +8,7 @@ let browserClient: SupabaseClient | null = null;
 
 export function createClient(): SupabaseClient {
   if (!browserClient) {
-    const { url, key, isLocal } = getSupabaseConfig();
-
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[supabase/client] using', isLocal ? 'LOCAL' : 'CLOUD', 'instance');
-    }
+    const { url, key } = getSupabaseConfig();
 
     browserClient = createBrowserClient(url, key);
   }

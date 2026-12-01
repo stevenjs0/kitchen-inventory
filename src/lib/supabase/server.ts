@@ -12,11 +12,7 @@ import { getSupabaseConfig } from '@/lib/supabase/config';
  */
 export const createClient = cache(async () => {
   const cookieStore = await cookies();
-  const { url, key, isLocal } = getSupabaseConfig();
-
-  if (process.env.NODE_ENV === 'development') {
-    console.log('[supabase/server] using', isLocal ? 'LOCAL' : 'CLOUD', 'instance');
-  }
+  const { url, key } = getSupabaseConfig();
 
   return createServerClient(
     url,

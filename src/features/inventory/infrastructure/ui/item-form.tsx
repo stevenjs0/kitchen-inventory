@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { toast } from 'sonner';
+import { toast } from 'sonner'
 import {
   InventoryItem,
   CreateInventoryItemDTO,
@@ -22,6 +22,7 @@ interface ItemFormProps {
   categories: Category[];
   locations: Location[];
   rooms: Room[];
+  initialBarcode?: string;
   onSubmit: (data: CreateInventoryItemDTO) => Promise<{ success: boolean; error?: string }>;
   onCancel?: () => void;
   successMessage?: string;
@@ -32,12 +33,13 @@ export function ItemForm({
   categories,
   locations,
   rooms,
+  initialBarcode,
   onSubmit,
   onCancel,
   successMessage,
 }: ItemFormProps) {
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<FieldError>({});
+  const [errors, setErrors] = useState<FieldError>({})
 
   // Helper to get category name
   const getCategoryName = (categoryId: string) => {
@@ -174,6 +176,8 @@ export function ItemForm({
     min_stock: item?.min_stock?.toString() || '1',
     unit: item?.unit || 'unidad',
     notes: item?.notes || '',
+    barcode: item?.barcode || initialBarcode || '',
+    expires_at: item?.expires_at || '',
   });
 
   // Reset location selections when room changes
@@ -192,6 +196,7 @@ export function ItemForm({
     setSelectedSection(section);
     setSelectedLevel('');
     setSelectedSide('');
+    setSelectedPosition('');
     setErrors((prev) => ({ ...prev, location_id: undefined }));
   };
 
@@ -199,6 +204,7 @@ export function ItemForm({
   const handleLevelChange = (level: string) => {
     setSelectedLevel(level);
     setSelectedSide('');
+    setSelectedPosition('');
   };
 
   // Handle side change
@@ -238,6 +244,45 @@ export function ItemForm({
 
   const handleNotesChange = (value: string) => {
     setFormData((prev) => ({ ...prev, notes: value }));
+  };
+
+  const handleBarcodeChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, barcode: value }));
+  };
+
+  const handleExpiresAtChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, expires_at: value }));
+  };
+
+  const handleBarcodeScanned = async (code: string) => {
+    toast.info(`Código escaneado: ${code}`);
+    if (formData.name.trim()) return;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`,
+        { signal: controller.signal },
+      );
+      clearTimeout(timeout);
+      if (!res.ok) return;
+      const payload = (await res.json()) as {
+        status?: number;
+        product?: { product_name?: string; brands?: string };
+      };
+      const productName = payload.product?.product_name?.trim();
+      if (payload.status === 1 && productName) {
+        const brand = payload.product?.brands?.split(',')[0]?.trim();
+        const suggested = brand ? `${productName} (${brand})` : productName;
+        setFormData((prev) =>
+          prev.name.trim() ? prev : { ...prev, name: suggested },
+        );
+        toast.success(`Producto detectado: ${suggested}`);
+      }
+    } catch {
+      // Autocompletado opcional: si falla o expira el timeout, el usuario ingresa el nombre manualmente
+    }
   };
 
   // Validate form before submit
@@ -284,6 +329,8 @@ export function ItemForm({
         stock_quantity: parseInt(formData.stock_quantity, 10),
         min_stock: parseInt(formData.min_stock, 10),
         notes: formData.notes || undefined,
+        barcode: formData.barcode.trim() || undefined,
+        expires_at: formData.expires_at || undefined,
       });
       if (result.success) {
         toast.success(successMessage ?? (item ? 'Item actualizado' : 'Item creado'));
@@ -324,9 +371,12 @@ export function ItemForm({
         categoryName={getCategoryName(formData.category_id)}
         categories={filteredCategories}
         roomSelected={Boolean(selectedRoomId)}
+        barcode={formData.barcode}
         errors={errors}
         onNameChange={handleNameChange}
         onCategoryChange={handleCategoryChange}
+        onBarcodeChange={handleBarcodeChange}
+        onBarcodeScanned={handleBarcodeScanned}
       />
 
       <LocationSection
@@ -352,10 +402,12 @@ export function ItemForm({
         stockQuantity={formData.stock_quantity}
         minStock={formData.min_stock}
         unit={formData.unit}
+        expiresAt={formData.expires_at}
         errors={errors}
         onStockQuantityChange={handleStockQuantityChange}
         onMinStockChange={handleMinStockChange}
         onUnitChange={handleUnitChange}
+        onExpiresAtChange={handleExpiresAtChange}
       />
 
       <NotesSection value={formData.notes} onChange={handleNotesChange} />

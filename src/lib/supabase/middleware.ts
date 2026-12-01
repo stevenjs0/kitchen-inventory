@@ -9,11 +9,7 @@ export function createMiddlewareClient(request: NextRequest) {
     },
   })
 
-  const { url, key, isLocal } = getSupabaseConfig()
-
-  if (process.env.NODE_ENV === 'development') {
-    console.log('[supabase/middleware] using', isLocal ? 'LOCAL' : 'CLOUD', 'instance');
-  }
+  const { url, key } = getSupabaseConfig()
 
   const supabase = createServerClient(
     url,
