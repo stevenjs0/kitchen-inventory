@@ -36,6 +36,7 @@ export function NewItemForm({
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromUrl = safeDecodeFrom(searchParams.get('from'));
+  const initialBarcode = searchParams.get('barcode') ?? undefined;
 
   const handleAfterSave = () => {
     if (fromUrl) {
@@ -62,6 +63,7 @@ export function NewItemForm({
       categories={categories}
       locations={locations}
       rooms={rooms}
+      initialBarcode={initialBarcode}
       onSubmit={handleSubmit}
       onCancel={handleCancel}
       successMessage="Item creado"

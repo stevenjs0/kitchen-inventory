@@ -101,7 +101,8 @@ export class SupabaseLocationRepository implements LocationRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.db.from("locations").delete().eq("id", id);
+    const { error } = await this.db.from("locations").delete().eq("id", id);
+    if (error) throw error;
   }
 
   async findByName(name: string, roomId?: string): Promise<Location | null> {
@@ -122,23 +123,25 @@ export class SupabaseLocationRepository implements LocationRepository {
   }
 
   async findBySection(section: string): Promise<Location[]> {
-    const { data } = await this.db
+    const { data, error } = await this.db
       .from("locations")
       .select("*")
       .eq("section", section)
       .order("level", { ascending: true });
 
+    if (error) throw error;
     return data ? data.map((item) => this.toEntity(item)) : [];
   }
 
   async findByRoomId(roomId: string): Promise<Location[]> {
-    const { data } = await this.db
+    const { data, error } = await this.db
       .from("locations")
       .select("*")
       .eq("room_id", roomId)
       .order("section", { ascending: true })
       .order("level", { ascending: true });
 
+    if (error) throw error;
     return data ? data.map((item) => this.toEntity(item)) : [];
   }
 }

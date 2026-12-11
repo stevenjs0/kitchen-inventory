@@ -1,15 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getInventoryService } from '@/lib/composition';
-import { getCategoriesService } from '@/lib/composition';
-import { getLocationsService } from '@/lib/composition';
-import { getRoomsService } from '@/lib/composition';
+import { getInventoryService, getCsvImportService } from '@/lib/composition';
 import {
   CreateInventoryItemDTO,
   UpdateInventoryItemDTO,
 } from '@/features/inventory/domain/entities';
-import { CsvImportService } from '@/features/inventory/application/services/csv-import.service';
 import { ImportResult } from '@/features/inventory/domain/ports';
 
 export async function createInventoryItem(data: CreateInventoryItemDTO) {
@@ -80,32 +76,32 @@ export async function getInventoryItemById(id: string) {
   return await service.getItemById(id);
 }
 
+export async function findInventoryItemByBarcode(barcode: string) {
+  const service = await getInventoryService();
+  return await service.getItemByBarcode(barcode);
+}
+
+export async function getInventoryItemMovements(itemId: string) {
+  const service = await getInventoryService();
+  return await service.getItemMovements(itemId);
+}
+
 export async function getMissingInventoryItems() {
   const service = await getInventoryService();
   return await service.getMissingItems();
 }
 
 export async function importInventoryCsv(csv: string): Promise<ImportResult> {
-  const [inventoryService, categoriesService, locationsService, roomsService] =
-    await Promise.all([
-      getInventoryService(),
-      getCategoriesService(),
-      getLocationsService(),
-      getRoomsService(),
-    ]);
-
-  const importer = new CsvImportService(
-    roomsService,
-    categoriesService,
-    locationsService,
-    inventoryService,
-  );
+  const importer = await getCsvImportService();
 
   const result = await importer.importItems(csv);
 
   if (result.created > 0 || result.updated > 0) {
     revalidatePath('/inventory');
     revalidatePath('/dashboard');
+    revalidatePath('/rooms');
+    revalidatePath('/categories');
+    revalidatePath('/locations');
   }
 
   return result;

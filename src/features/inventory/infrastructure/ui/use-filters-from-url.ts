@@ -6,14 +6,18 @@ import type { StockStatus } from '@/features/inventory/domain/entities';
 
 export type { StockStatus };
 
+export type ExpiringFilter = '' | 'soon' | 'expired';
+
 export interface InventoryFilters {
   q: string;
   room: string;
   categories: string[];
   stock: StockStatus[];
+  expiring: ExpiringFilter;
 }
 
 const VALID_STOCK: StockStatus[] = ['normal', 'low', 'out'];
+const VALID_EXPIRING: ExpiringFilter[] = ['soon', 'expired'];
 
 function parseFilters(params: URLSearchParams): InventoryFilters {
   const stockRaw = params.get('stock');
@@ -26,11 +30,17 @@ function parseFilters(params: URLSearchParams): InventoryFilters {
   const categoriesRaw = params.get('categories');
   const categories = categoriesRaw ? categoriesRaw.split(',').filter(Boolean) : [];
 
+  const expiringRaw = params.get('expiring') ?? '';
+  const expiring = VALID_EXPIRING.includes(expiringRaw as ExpiringFilter)
+    ? (expiringRaw as ExpiringFilter)
+    : '';
+
   return {
     q: params.get('q') ?? '',
     room: params.get('room') ?? '',
     categories,
     stock,
+    expiring,
   };
 }
 
@@ -41,6 +51,7 @@ function buildQueryString(filters: InventoryFilters): string {
   if (filters.room) params.set('room', filters.room);
   if (filters.categories.length > 0) params.set('categories', filters.categories.join(','));
   if (filters.stock.length > 0) params.set('stock', filters.stock.join(','));
+  if (filters.expiring) params.set('expiring', filters.expiring);
 
   const qs = params.toString();
   return qs ? `?${qs}` : '';
@@ -51,6 +62,7 @@ const EMPTY_FILTERS: InventoryFilters = {
   room: '',
   categories: [],
   stock: [],
+  expiring: '',
 };
 
 /**
@@ -156,14 +168,28 @@ export function useFiltersFromUrl() {
     [setFilters],
   );
 
+  const setExpiring = useCallback(
+    (expiring: ExpiringFilter) => {
+      setFilters((prev) => ({
+        ...prev,
+        expiring: prev.expiring === expiring ? '' : expiring,
+      }));
+    },
+    [setFilters],
+  );
+
   const activeFiltersCount =
-    filters.categories.length + filters.stock.length + (filters.room ? 1 : 0);
+    filters.categories.length +
+    filters.stock.length +
+    (filters.room ? 1 : 0) +
+    (filters.expiring ? 1 : 0);
 
   return {
     filters,
     setFilters,
     setQuery,
     setRoom,
+    setExpiring,
     toggleCategory,
     toggleStockStatus,
     clearFilters,

@@ -1,4 +1,8 @@
-import { getInventoryItemById, updateInventoryItem } from "@/lib/actions/inventory.actions";
+import {
+  getInventoryItemById,
+  getInventoryItemMovements,
+  updateInventoryItem,
+} from "@/lib/actions/inventory.actions";
 import { getAllCategories } from "@/lib/actions/categories.actions";
 import { getLocationsTree } from "@/lib/actions/locations.actions";
 import { getAllRooms } from "@/lib/actions/rooms.actions";
@@ -7,8 +11,8 @@ import { EditItemForm } from "@/features/inventory/infrastructure/ui/edit-item-f
 import { DeleteItemButton } from "@/features/inventory/infrastructure/ui/delete-item-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateLong, formatStockStatus } from "@/shared/utils/formatters";
-import { Edit3, MapPin, Tag, Calendar, AlertCircle } from "lucide-react";
+import { formatDateLong, formatShortDate, formatStockStatus } from "@/shared/utils/formatters";
+import { Edit3, MapPin, Tag, Calendar, AlertCircle, History } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackButton } from "@/shared/ui/back-button";
@@ -26,11 +30,12 @@ export default async function ItemPage({
   const { edit } = await searchParams;
   const isEditing = edit === "true";
 
-  const [item, categories, locations, rooms] = await Promise.all([
+  const [item, categories, locations, rooms, movements] = await Promise.all([
     getInventoryItemById(id),
     getAllCategories(),
     getLocationsTree(),
     getAllRooms(),
+    getInventoryItemMovements(id),
   ]);
 
   if (!item) {
@@ -47,9 +52,9 @@ export default async function ItemPage({
 
   const stockInfo = formatStockStatus(item.stock_quantity, item.min_stock);
   const badgeVariant: "destructive" | "warning" | "success" | "secondary" =
-    stockInfo.color.includes('red') ? 'destructive' :
-    stockInfo.color.includes('amber') ? 'warning' :
-    stockInfo.color.includes('green') ? 'success' : 'secondary';
+    stockInfo.status === 'out' ? 'destructive' :
+    stockInfo.status === 'low' ? 'warning' :
+    stockInfo.status === 'normal' ? 'success' : 'secondary';
 
   if (isEditing) {
     return (
@@ -146,6 +151,20 @@ export default async function ItemPage({
           </div>
         </div>
 
+        {item.barcode && (
+          <div className="bg-card/50 backdrop-blur-sm rounded-3xl border p-4 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Código de barras</span>
+            <span className="font-mono text-sm font-semibold">{item.barcode}</span>
+          </div>
+        )}
+
+        {item.expires_at && (
+          <div className="bg-card/50 backdrop-blur-sm rounded-3xl border p-4 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Fecha de vencimiento</span>
+            <span className="text-sm font-semibold">{item.expires_at}</span>
+          </div>
+        )}
+
         {item.notes && (
           <div className="bg-card/50 backdrop-blur-sm rounded-3xl border p-6 space-y-3">
             <div className="flex items-center gap-2 text-primary">
@@ -155,6 +174,46 @@ export default async function ItemPage({
             <p className="text-muted-foreground text-sm leading-relaxed">{item.notes}</p>
           </div>
         )}
+
+        <div className="bg-card/50 backdrop-blur-sm rounded-3xl border p-6 space-y-3">
+          <div className="flex items-center gap-2 text-primary">
+            <History className="h-4 w-4" />
+            <h3 className="font-bold text-sm uppercase tracking-widest">
+              Historial de movimientos
+            </h3>
+          </div>
+          {movements.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Sin movimientos registrados todavía.
+            </p>
+          ) : (
+            <ul className="divide-y text-sm">
+              {movements.map((mov) => (
+                <li
+                  key={mov.id}
+                  className="py-2 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <span
+                      className={`font-semibold ${
+                        mov.delta >= 0 ? 'text-emerald-600' : 'text-red-500'
+                      }`}
+                    >
+                      {mov.delta >= 0 ? `+${mov.delta}` : mov.delta}
+                    </span>{' '}
+                    <span className="text-muted-foreground text-xs">
+                      ({mov.previous_stock} → {mov.new_stock})
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground text-right">
+                    <span>{formatShortDate(mov.created_at)}</span>
+                    {mov.created_by && <span> • {mov.created_by}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </main>
     </div>
   );

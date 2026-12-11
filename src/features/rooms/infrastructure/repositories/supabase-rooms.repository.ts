@@ -95,7 +95,8 @@ export class SupabaseRoomRepository implements RoomRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.db.from("rooms").delete().eq("id", id);
+    const { error } = await this.db.from("rooms").delete().eq("id", id);
+    if (error) throw error;
   }
 
   async findByName(name: string): Promise<Room | null> {

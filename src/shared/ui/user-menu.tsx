@@ -117,7 +117,7 @@ export function UserMenu({ variant = 'desktop' }: UserMenuProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <DropdownMenuTrigger className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {avatarUrl ? (
           <Image
             src={avatarUrl}
@@ -125,10 +125,10 @@ export function UserMenu({ variant = 'desktop' }: UserMenuProps) {
             width={32}
             height={32}
             priority
-            className="h-8 w-8 rounded-full object-cover"
+            className="h-8 w-8 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
             {displayName.charAt(0).toUpperCase()}
           </div>
         )}

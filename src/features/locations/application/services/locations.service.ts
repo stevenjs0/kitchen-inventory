@@ -2,6 +2,7 @@ import { LocationRepository } from "@/features/locations/domain/ports";
 import {
   Location,
   CreateLocationDTO,
+  UpdateLocationDTO,
 } from "@/features/locations/domain/entities";
 
 export class LocationsService {
@@ -39,6 +40,55 @@ export class LocationsService {
         success: false,
         error:
           error instanceof Error ? error.message : "Error al crear ubicación",
+      };
+    }
+  }
+
+  async updateLocation(
+    id: string,
+    data: UpdateLocationDTO
+  ): Promise<{ success: boolean; data?: Location; error?: string }> {
+    if (data.name !== undefined && data.name.trim().length === 0) {
+      return { success: false, error: "El nombre es requerido" };
+    }
+
+    if (data.section !== undefined && data.section.trim().length === 0) {
+      return { success: false, error: "La sección es requerida" };
+    }
+
+    try {
+      const existing = await this.repository.findById(id);
+      if (!existing) {
+        return { success: false, error: "Ubicación no encontrada" };
+      }
+
+      const targetRoomId = data.room_id ?? existing.room_id;
+      const targetName = data.name?.trim() ?? existing.name;
+      if (targetName !== existing.name || targetRoomId !== existing.room_id) {
+        const duplicate = await this.repository.findByName(targetName, targetRoomId);
+        if (duplicate && duplicate.id !== id) {
+          return {
+            success: false,
+            error: "Ya existe una ubicación con ese nombre en este ambiente",
+          };
+        }
+      }
+
+      const location = await this.repository.update(
+        id,
+        {
+          ...data,
+          name: data.name?.trim(),
+          section: data.section?.trim(),
+        },
+        { updatedBy: this.currentUserName, userId: this.currentUserId }
+      );
+      return { success: true, data: location };
+    } catch (error) {
+      return {
+        success: false,
+        error:
+          error instanceof Error ? error.message : "Error al actualizar ubicación",
       };
     }
   }

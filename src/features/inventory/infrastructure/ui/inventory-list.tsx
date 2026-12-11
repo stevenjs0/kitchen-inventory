@@ -1,6 +1,7 @@
 'use client';
 
 import { InventoryItem } from '@/features/inventory/domain/entities';
+import { getExpirationStatus } from '@/features/inventory/domain/expiration';
 import { StockQuickUpdate } from './stock-quick-update';
 import { formatShortDate, formatStockStatus } from '@/shared/utils/formatters';
 import { Button } from '@/components/ui/button';
@@ -43,6 +44,7 @@ export function InventoryList({ items, onStockCommitted }: InventoryListProps) {
           item.stock_quantity,
           item.min_stock,
         );
+        const expirationInfo = getExpirationStatus(item.expires_at);
 
         const badgeVariant =
           stockInfo.status === 'out'
@@ -58,11 +60,12 @@ export function InventoryList({ items, onStockCommitted }: InventoryListProps) {
             key={item.id}
             className="overflow-hidden border-none shadow-sm hover:shadow-md transition-all duration-200 bg-card/50 backdrop-blur-sm border-l-4"
             style={{
-              borderLeftColor: stockInfo.color.includes('red')
-                ? 'rgb(239, 68, 68)'
-                : stockInfo.color.includes('amber')
-                  ? 'rgb(245, 158, 11)'
-                  : 'transparent',
+              borderLeftColor:
+                stockInfo.status === 'out'
+                  ? 'rgb(239, 68, 68)'
+                  : stockInfo.status === 'low'
+                    ? 'rgb(245, 158, 11)'
+                    : 'transparent',
             }}
           >
             <CardHeader className="p-4 pb-2 flex flex-row items-start gap-3">
@@ -77,6 +80,19 @@ export function InventoryList({ items, onStockCommitted }: InventoryListProps) {
                   >
                     {stockInfo.label}
                   </Badge>
+                  {(expirationInfo.status === 'expired' ||
+                    expirationInfo.status === 'expiring_soon') && (
+                    <Badge
+                      variant={
+                        expirationInfo.status === 'expired'
+                          ? 'destructive'
+                          : 'warning'
+                      }
+                      className="text-[10px] px-1.5 py-0 h-4 uppercase tracking-tighter shrink-0"
+                    >
+                      {expirationInfo.label}
+                    </Badge>
+                  )}
                 </div>
                 {item.category && (
                   <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider">

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createCategory } from '@/lib/actions/categories.actions';
+import { createCategory, updateCategory } from '@/lib/actions/categories.actions';
+import { Category } from '@/features/categories/domain/entities';
 import { Room } from '@/features/rooms/domain/entities';
 import { RoomSelect } from '@/features/rooms/infrastructure/ui/room-select';
 import { Button } from '@/components/ui/button';
@@ -22,16 +23,17 @@ import Link from 'next/link';
 
 interface CategoryFormProps {
   rooms: Room[];
+  category?: Category;
 }
 
-export function CategoryForm({ rooms }: CategoryFormProps) {
+export function CategoryForm({ rooms, category }: CategoryFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    color: '#3b82f6',
-    room_id: rooms[0]?.id ?? '',
+    name: category?.name ?? '',
+    description: category?.description ?? '',
+    color: category?.color ?? '#3b82f6',
+    room_id: category?.room_id ?? rooms[0]?.id ?? '',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -39,18 +41,25 @@ export function CategoryForm({ rooms }: CategoryFormProps) {
     setLoading(true);
 
     try {
-      const result = await createCategory({
+      const payload = {
         ...formData,
         description: formData.description || undefined,
-      });
+      };
+      const result = category
+        ? await updateCategory(category.id, payload)
+        : await createCategory(payload);
       if (result.success) {
-        toast.success('Categoría creada correctamente');
+        toast.success(
+          category
+            ? 'Categoría actualizada correctamente'
+            : 'Categoría creada correctamente',
+        );
         router.push('/categories');
       } else {
-        toast.error(result.error || 'Error al crear la categoría');
+        toast.error(result.error || 'Error al guardar la categoría');
       }
     } catch {
-      toast.error('Error inesperado al crear la categoría');
+      toast.error('Error inesperado al guardar la categoría');
     } finally {
       setLoading(false);
     }
@@ -66,11 +75,14 @@ export function CategoryForm({ rooms }: CategoryFormProps) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 rounded-full"
+                aria-label="Volver a categorías"
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
             </Link>
-            <CardTitle className="text-xl font-bold">Nueva Categoría</CardTitle>
+            <CardTitle className="text-xl font-bold">
+              {category ? 'Editar Categoría' : 'Nueva Categoría'}
+            </CardTitle>
           </div>
         </CardHeader>
         <CardContent className="px-0 space-y-4">

@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { InventoryItem } from '@/features/inventory/domain/entities';
+import { getExpirationStatus } from '@/features/inventory/domain/expiration';
 import { Category } from '@/features/categories/domain/entities';
 import { Room } from '@/features/rooms/domain/entities';
 import { InventoryList } from './inventory-list';
@@ -111,9 +112,32 @@ export function InventoryContainer({
           matchesStock = true;
       }
 
-      return matchesSearch && matchesCategory && matchesRoom && matchesStock;
+      let matchesExpiring = true;
+      if (filters.expiring === 'soon') {
+        const exp = getExpirationStatus(item.expires_at);
+        matchesExpiring =
+          exp.status === 'expiring_soon' || exp.status === 'expired';
+      } else if (filters.expiring === 'expired') {
+        matchesExpiring =
+          getExpirationStatus(item.expires_at).status === 'expired';
+      }
+
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesRoom &&
+        matchesStock &&
+        matchesExpiring
+      );
     });
-  }, [items, filters.q, filters.categories, filters.room, filters.stock]);
+  }, [
+    items,
+    filters.q,
+    filters.categories,
+    filters.room,
+    filters.stock,
+    filters.expiring,
+  ]);
 
   return (
     <div className="space-y-6">

@@ -10,8 +10,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Package, Tag } from 'lucide-react';
+import { Package, Tag, Barcode } from 'lucide-react';
 import { FieldError, FieldErrorText, RequiredMarker } from './form-parts';
+import { BarcodeScannerButton } from '../barcode-scanner-button';
 
 interface BasicInfoSectionProps {
   name: string;
@@ -19,9 +20,12 @@ interface BasicInfoSectionProps {
   categoryName: string | null;
   categories: Category[];
   roomSelected: boolean;
+  barcode: string;
   errors: FieldError;
   onNameChange: (value: string) => void;
   onCategoryChange: (value: string | null) => void;
+  onBarcodeChange: (value: string) => void;
+  onBarcodeScanned?: (code: string) => void;
 }
 
 export function BasicInfoSection({
@@ -30,9 +34,12 @@ export function BasicInfoSection({
   categoryName,
   categories,
   roomSelected,
+  barcode,
   errors,
   onNameChange,
   onCategoryChange,
+  onBarcodeChange,
+  onBarcodeScanned,
 }: BasicInfoSectionProps) {
   const roomPlaceholder = roomSelected
     ? 'Seleccionar categoría'
@@ -91,6 +98,32 @@ export function BasicInfoSection({
           </SelectContent>
         </Select>
         <FieldErrorText errors={errors} field="category_id" />
+      </div>
+
+      <div className="space-y-2">
+        <Label
+          htmlFor="barcode"
+          className="text-sm font-semibold flex items-center gap-1.5 text-foreground"
+        >
+          <Barcode className="h-4 w-4 text-muted-foreground" />
+          Código de barras (opcional)
+        </Label>
+        <div className="flex gap-2">
+          <Input
+            id="barcode"
+            value={barcode}
+            onChange={(e) => onBarcodeChange(e.target.value)}
+            placeholder="Ej: 7790895000997"
+            className="h-12 border-border bg-background font-mono"
+          />
+          <BarcodeScannerButton
+            onCodeDetected={(code) => {
+              onBarcodeChange(code);
+              onBarcodeScanned?.(code);
+            }}
+            className="h-12 w-12 shrink-0"
+          />
+        </div>
       </div>
     </div>
   );

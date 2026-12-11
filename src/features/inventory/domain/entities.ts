@@ -15,6 +15,10 @@ export interface InventoryItem {
   updated_by?: string;
   category?: Category;
   location?: Location;
+  /** Código de barras/QR escaneado para identificar el producto (opcional) */
+  barcode?: string;
+  /** Fecha de vencimiento en formato YYYY-MM-DD (opcional) */
+  expires_at?: string;
 }
 
 export interface Category {
@@ -44,6 +48,8 @@ export interface CreateInventoryItemDTO {
   min_stock: number;
   unit?: string;
   notes?: string;
+  barcode?: string;
+  expires_at?: string;
 }
 
 export interface UpdateInventoryItemDTO {
@@ -54,6 +60,8 @@ export interface UpdateInventoryItemDTO {
   min_stock?: number;
   unit?: string;
   notes?: string;
+  barcode?: string;
+  expires_at?: string;
 }
 
 /**
@@ -62,6 +70,19 @@ export interface UpdateInventoryItemDTO {
  * URL, el dashboard y los badges; `'empty'` queda eliminado de la app.
  */
 export type StockStatus = 'normal' | 'low' | 'out';
+
+export type StockMovementReason = 'manual' | 'purchase' | 'edit' | 'import' | 'undo';
+
+export interface StockMovement {
+  id: string;
+  item_id: string;
+  delta: number;
+  previous_stock: number;
+  new_stock: number;
+  reason: StockMovementReason;
+  created_at: Date;
+  created_by?: string;
+}
 
 export interface InventoryFilters {
   category_id?: string;

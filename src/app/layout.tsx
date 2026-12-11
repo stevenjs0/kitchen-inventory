@@ -11,6 +11,12 @@ export const metadata: Metadata = {
   description: 'Sistema de gestión de inventario del hogar',
   icons: {
     icon: '/favicon.svg',
+    apple: '/icons/icon-192.png',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Inventario Hogar',
   },
 };
 

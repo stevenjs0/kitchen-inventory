@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ChartPie, Package, MapPin, Tags, Home } from 'lucide-react';
+import { ChartPie, Package, MapPin, Tags, Home, ShoppingCart } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { UserMenu } from './user-menu';
 
 const navItems = [
   { href: '/dashboard', label: 'Resumen', icon: ChartPie, exact: true },
   { href: '/inventory', label: 'Inventario', icon: Package, exact: true },
+  { href: '/shopping-list', label: 'Compras', icon: ShoppingCart, exact: false },
   { href: '/rooms', label: 'Ambientes', icon: Home, exact: false },
   { href: '/locations', label: 'Ubicaciones', icon: MapPin, exact: false },
   { href: '/categories', label: 'Categorías', icon: Tags, exact: false },
@@ -34,12 +35,12 @@ export function Navbar() {
     <>
       {/* Desktop Header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-        <div className="container flex h-14 items-center justify-between max-w-2xl mx-auto px-4">
-          <div className="flex items-center gap-2">
-            <Link href="/" className="flex items-center">
+        <div className="container flex h-14 items-center justify-between gap-4 max-w-4xl mx-auto px-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link href="/" className="flex items-center shrink-0">
               <Home className="h-7 w-7 text-primary" />
             </Link>
-            <nav className="flex items-center gap-6 ml-6 text-sm font-medium">
+            <nav className="flex items-center gap-4 lg:gap-6 ml-4 lg:ml-6 text-sm font-medium">
               {navItems.map((item) => {
                 const active = isNavActive(item.href, item.exact, pathname);
                 return (
@@ -47,7 +48,7 @@ export function Navbar() {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      'transition-colors hover:text-primary',
+                      'whitespace-nowrap transition-colors hover:text-primary',
                       active
                         ? 'text-primary'
                         : 'text-muted-foreground',
@@ -59,7 +60,7 @@ export function Navbar() {
               })}
             </nav>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <UserMenu />
             <ThemeToggle />
           </div>

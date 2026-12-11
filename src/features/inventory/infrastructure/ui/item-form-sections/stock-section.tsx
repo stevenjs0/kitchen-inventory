@@ -10,27 +10,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { AlertTriangle, Hash } from 'lucide-react';
+import { AlertTriangle, Hash, Calendar } from 'lucide-react';
 import { FieldError, FieldErrorText, RequiredMarker } from './form-parts';
 
 interface StockSectionProps {
   stockQuantity: string;
   minStock: string;
   unit: string;
+  expiresAt: string;
   errors: FieldError;
   onStockQuantityChange: (value: string) => void;
   onMinStockChange: (value: string) => void;
   onUnitChange: (value: string | null) => void;
+  onExpiresAtChange: (value: string) => void;
 }
 
 export function StockSection({
   stockQuantity,
   minStock,
   unit,
+  expiresAt,
   errors,
   onStockQuantityChange,
   onMinStockChange,
   onUnitChange,
+  onExpiresAtChange,
 }: StockSectionProps) {
   return (
     <div className="space-y-4">
@@ -102,6 +106,23 @@ export function StockSection({
             </SelectContent>
           </Select>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label
+          htmlFor="expiresAt"
+          className="text-sm font-medium flex items-center gap-1.5 text-foreground"
+        >
+          <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+          Fecha de vencimiento (opcional)
+        </Label>
+        <Input
+          id="expiresAt"
+          type="date"
+          value={expiresAt}
+          onChange={(e) => onExpiresAtChange(e.target.value)}
+          className="h-12 bg-background border-border"
+        />
       </div>
     </div>
   );

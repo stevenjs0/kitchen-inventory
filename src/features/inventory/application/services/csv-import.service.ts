@@ -22,6 +22,7 @@ interface CsvRow {
   stock_minimo: string;
   unidad: string;
   notas?: string;
+  fecha_vencimiento?: string;
 }
 
 interface PendingUpdate {
@@ -36,6 +37,7 @@ interface UpdateInventoryItemData {
   min_stock: number;
   unit: string;
   notes?: string;
+  expires_at?: string;
 }
 
 function safeParseInt(value: string | undefined, fallback: number): number {
@@ -208,6 +210,11 @@ export class CsvImportService {
         const minStock = safeParseInt(row.stock_minimo, 1);
         const unit = row.unidad?.trim() || 'unidad';
         const notes = row.notas?.trim() || undefined;
+        const expiresAtRaw = row.fecha_vencimiento?.trim();
+        const expiresAt =
+          expiresAtRaw && /^\d{4}-\d{2}-\d{2}$/.test(expiresAtRaw)
+            ? expiresAtRaw
+            : undefined;
 
         if (existingItem) {
           pendingUpdates.push({
@@ -219,6 +226,7 @@ export class CsvImportService {
               min_stock: minStock,
               unit,
               notes,
+              expires_at: expiresAt,
             },
           });
         } else {
@@ -230,6 +238,7 @@ export class CsvImportService {
             min_stock: minStock,
             unit,
             notes,
+            expires_at: expiresAt,
           });
         }
       } catch (err) {
